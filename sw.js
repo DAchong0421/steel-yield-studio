@@ -1,4 +1,4 @@
-const CACHE_NAME = 'steel-yield-studio-v2';
+const CACHE_NAME = 'steel-yield-studio-v3';
 const ASSETS = [
   './',
   './index.html',

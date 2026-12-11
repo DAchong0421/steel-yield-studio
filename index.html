@@ -31,7 +31,7 @@
       <div class="masthead-tools">
         <button type="button" class="tool-btn" id="open-ref-btn">查对照表</button>
         <button type="button" class="tool-btn" id="open-ledger-btn">
-          班次台账 <span class="count-pill" id="ledger-count">0</span>
+          历史记录 <span class="count-pill" id="ledger-count">0</span>
         </button>
       </div>
     </div>
@@ -49,9 +49,10 @@
 
   <nav class="mode-rail-wrap" aria-label="工作模式">
     <div class="shell mode-rail" role="tablist">
-      <button type="button" class="mode-tab" role="tab" data-mode="shift" aria-selected="true" aria-controls="panel-shift">当班核算</button>
+      <button type="button" class="mode-tab" role="tab" data-mode="shift" aria-selected="true" aria-controls="panel-shift">按包计算</button>
       <button type="button" class="mode-tab" role="tab" data-mode="forecast" aria-selected="false" aria-controls="panel-forecast">预计包数</button>
-      <button type="button" class="mode-tab" role="tab" data-mode="single" aria-selected="false" aria-controls="panel-single">单坯配支</button>
+      <button type="button" class="mode-tab" role="tab" data-mode="single" aria-selected="false" aria-controls="panel-single">单根成材率</button>
+      <button type="button" class="mode-tab" role="tab" data-mode="plan" aria-selected="false" aria-controls="panel-plan">支数规划</button>
     </div>
   </nav>
 
@@ -243,17 +244,16 @@
         </div>
       </section>
 
-      <!-- MODE 3: 单坯与配支 -->
+      <!-- MODE 3: 单根成材率 -->
       <section id="panel-single" role="tabpanel" hidden>
         <div class="worksheet">
           <div class="panel">
-            <div class="sub-switch" role="group" aria-label="单坯工具">
-              <button type="button" data-smode="calc" aria-pressed="true">单坯按支算成材率</button>
-              <button type="button" data-smode="plan" aria-pressed="false">按目标反推配支</button>
+            <div class="panel-head">
+              <h2>单根钢坯成材率</h2>
+              <span class="panel-sub" id="single-spec-hint"></span>
             </div>
             <div class="chip-row" id="single-preset-chips"></div>
-
-            <div id="single-calc-fields" class="field-grid">
+            <div class="field-grid">
               <div class="field span">
                 <label class="field-label" for="sg-weight">单根钢坯重量</label>
                 <div class="input-box">
@@ -284,8 +284,20 @@
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
 
-            <div id="single-plan-fields" class="field-grid" hidden>
+      <!-- MODE 4: 支数规划 -->
+      <section id="panel-plan" role="tabpanel" hidden>
+        <div class="worksheet">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>单根支数规划</h2>
+              <span class="panel-sub">按参考成材率反推 9 米 / 12 米达标支数方案</span>
+            </div>
+            <div class="chip-row" id="plan-preset-chips"></div>
+            <div class="field-grid">
               <div class="field">
                 <span class="field-label">主产长度</span>
                 <div class="len-switch" role="group" aria-label="主产长度">
@@ -332,7 +344,7 @@
   </main>
 
   <footer class="shell footer-bar">
-    所有核算与班次台账均保存在当前设备本地，断网可用。数据源自《新棒材各规格钢坯、坯料、定尺、理论成材率对照表（暂定）》。
+    所有计算与历史记录均保存在当前设备本地，断网可用。数据源自《新棒材各规格钢坯、坯料、定尺、理论成材率对照表（暂定）》。
   </footer>
 
   <!-- Reference Table Drawer -->
@@ -398,11 +410,11 @@
     </div>
   </div>
 
-  <!-- Shift Ledger Drawer -->
+  <!-- History Drawer -->
   <div class="drawer-backdrop" id="ledger-drawer" hidden>
     <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="ledger-drawer-title">
       <div class="drawer-head">
-        <h2 id="ledger-drawer-title">班次台账</h2>
+        <h2 id="ledger-drawer-title">历史记录</h2>
         <button type="button" class="drawer-close" data-close-drawer="ledger-drawer">关闭</button>
       </div>
       <div class="drawer-body">

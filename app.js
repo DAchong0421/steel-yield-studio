@@ -50,12 +50,10 @@
   const state = {
     grade: '4E',
     spec: '25',
-    mode: 'shift',           // 'shift' | 'forecast' | 'single'
+    mode: 'shift',           // 'shift' | 'forecast' | 'single' | 'plan'
     forecastMode: 'fromBillets', // 'fromBillets' | 'fromBundles'
     forecastLen: 'nine',     // 'nine' | 'twelve'
-    singleMode: 'calc',      // 'calc' | 'plan'
     planLen: 'nine',         // 'nine' | 'twelve'
-    shiftTag: '白班',         // '白班' | '中班' | '夜班' | ''
     targetCustom: false,
     fcPpbCustom: false,
     refTab: 'billets',
@@ -435,45 +433,48 @@
     $('#fc-extra-badge').textContent = parts.length ? parts.join(' + ') : '未填';
   }
 
-  // ---- MODE 3: SINGLE BILLET & PLAN ----
+  // ---- MODE 3 & 4: SINGLE BILLET & PLAN ----
   function renderSinglePresets() {
-    const wrap = $('#single-preset-chips');
-    wrap.replaceChildren(el('span', '对照表一键带入：', 'chip-title'));
     const rows = C.getBilletPresetsForSpec(state.spec, state.grade);
+
+    const singleWrap = $('#single-preset-chips');
+    singleWrap.replaceChildren(el('span', '对照表一键带入：', 'chip-title'));
+    const planWrap = $('#plan-preset-chips');
+    planWrap.replaceChildren(el('span', '对照表一键带入：', 'chip-title'));
+
     for (const r of rows) {
       const tailTxt = r.tailNinePieces > 0 ? `+${r.tailNinePieces}尾` : '';
-      const btn = el('button', `${r.billetType} ${r.lengthMeters}m (${r.pieces}支${tailTxt})`, 'chip');
-      btn.type = 'button';
-      btn.addEventListener('click', () => {
-        const exactKg = (r.refBilletGrams / 1000).toFixed(1);
-        if (state.singleMode === 'calc') {
-          $('#sg-weight').value = exactKg;
-          if (r.length === 'nine') {
-            $('#sg-nine').value = String(r.pieces);
-            $('#sg-twelve').value = '0';
-          } else {
-            $('#sg-twelve').value = String(r.pieces);
-            $('#sg-nine').value = String(r.tailNinePieces);
-          }
+      const label = `${r.billetType} ${r.lengthMeters}m (${r.pieces}支${tailTxt})`;
+      const exactKg = (r.refBilletGrams / 1000).toFixed(1);
+
+      const sBtn = el('button', label, 'chip');
+      sBtn.type = 'button';
+      sBtn.addEventListener('click', () => {
+        $('#sg-weight').value = exactKg;
+        if (r.length === 'nine') {
+          $('#sg-nine').value = String(r.pieces);
+          $('#sg-twelve').value = '0';
         } else {
-          state.planLen = r.length;
-          for (const b of $$('[data-plen]')) b.setAttribute('aria-pressed', String(b.dataset.plen === state.planLen));
-          $('#pl-weight').value = exactKg;
-          $('#pl-target').value = r.yieldPercent;
-          $('#pl-max-main').value = '';
-          $('#pl-max-len').value = String(r.totalLen * r.slits);
+          $('#sg-twelve').value = String(r.pieces);
+          $('#sg-nine').value = String(r.tailNinePieces);
         }
         computeAndRender();
       });
-      wrap.append(btn);
-    }
-  }
+      singleWrap.append(sBtn);
 
-  function updateSingleModeUI() {
-    const isCalc = state.singleMode === 'calc';
-    for (const b of $$('[data-smode]')) b.setAttribute('aria-pressed', String(b.dataset.smode === state.singleMode));
-    $('#single-calc-fields').hidden = !isCalc;
-    $('#single-plan-fields').hidden = isCalc;
+      const pBtn = el('button', label, 'chip');
+      pBtn.type = 'button';
+      pBtn.addEventListener('click', () => {
+        state.planLen = r.length;
+        for (const b of $$('[data-plen]')) b.setAttribute('aria-pressed', String(b.dataset.plen === state.planLen));
+        $('#pl-weight').value = exactKg;
+        $('#pl-target').value = r.yieldPercent;
+        $('#pl-max-main').value = '';
+        $('#pl-max-len').value = String(r.totalLen * r.slits);
+        computeAndRender();
+      });
+      planWrap.append(pBtn);
+    }
   }
 
   // ---- REFRESH ALL SPEC-LINKED UI ----
@@ -481,7 +482,9 @@
     renderSpecStats();
     const w = C.WEIGHTS_KG[state.spec];
     const p = C.PIECES_PER_BUNDLE[state.spec];
+    const u = C.UNIT_WEIGHT_G_PER_M[state.spec] / 1000;
     $('#shift-bundle-hint').textContent = `Φ${state.spec} ${state.grade}，${C.slitLabel(state.spec)}`;
+    $('#single-spec-hint').textContent = `Φ${state.spec} ${state.grade}，${u} kg/米`;
     $('#shift-nine-note').textContent = `每包 ${w.nine} kg（${p.nine} 支）`;
     $('#shift-twelve-note').textContent = `每包 ${w.twelve} kg（${p.twelve} 支）`;
     renderShiftWeightChips();
@@ -555,21 +558,8 @@
 
   function appendActions(panel, canSave) {
     const strip = el('div', undefined, 'action-strip');
-    const tagsRow = el('div', undefined, 'shift-tags');
-    tagsRow.append(el('span', '班次标记：'));
-    for (const t of ['白班', '中班', '夜班', '']) {
-      const btn = el('button', t || '无', 'shift-tag-btn');
-      btn.type = 'button';
-      btn.setAttribute('aria-pressed', String(state.shiftTag === t));
-      btn.addEventListener('click', () => {
-        state.shiftTag = t;
-        computeAndRender();
-      });
-      tagsRow.append(btn);
-    }
-
     const btns = el('div', undefined, 'action-btns');
-    const saveBtn = el('button', '保存至台账', 'btn-primary-dark');
+    const saveBtn = el('button', '保存记录', 'btn-primary-dark');
     saveBtn.type = 'button';
     saveBtn.disabled = !canSave;
     saveBtn.addEventListener('click', () => {
@@ -577,7 +567,6 @@
       const rec = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         time: new Date().toISOString(),
-        shiftTag: state.shiftTag,
         title: latestSnapshot.title,
         result: latestSnapshot.resultText,
         lines: latestSnapshot.lines,
@@ -585,15 +574,15 @@
       };
       writeLedger([rec, ...readLedger()].slice(0, LEDGER_LIMIT));
       saveBtn.textContent = '已保存';
-      setTimeout(() => { saveBtn.textContent = '保存至台账'; }, 1400);
+      setTimeout(() => { saveBtn.textContent = '保存记录'; }, 1400);
     });
 
-    const copyBtn = el('button', '复制交班单', 'btn-ghost-dark');
+    const copyBtn = el('button', '复制结果', 'btn-ghost-dark');
     copyBtn.type = 'button';
     copyBtn.disabled = !canSave;
     copyBtn.addEventListener('click', () => {
       if (!latestSnapshot) return;
-      copyText(latestSnapshot.shareText, copyBtn, '复制交班单');
+      copyText(latestSnapshot.shareText, copyBtn, '复制结果');
     });
 
     const clearBtn = el('button', '清空', 'btn-ghost-dark btn-clear-slot');
@@ -601,7 +590,7 @@
     clearBtn.addEventListener('click', clearActiveMode);
 
     btns.append(saveBtn, copyBtn, clearBtn);
-    strip.append(tagsRow, btns);
+    strip.append(btns);
     panel.append(strip);
   }
 
@@ -651,10 +640,11 @@
       $('#fc-billet-rows').replaceChildren();
       addFcBilletRow(false);
       updateForecastControls();
-    } else {
+    } else if (state.mode === 'single') {
       $('#sg-weight').value = '';
       $('#sg-nine').value = '';
       $('#sg-twelve').value = '';
+    } else {
       $('#pl-weight').value = '';
       $('#pl-target').value = '';
       $('#pl-max-main').value = '';
@@ -681,8 +671,10 @@
       renderShiftReadout(panel);
     } else if (state.mode === 'forecast') {
       renderForecastReadout(panel);
+    } else if (state.mode === 'single') {
+      renderSingleCalcReadout(panel);
     } else {
-      renderSingleReadout(panel);
+      renderPlanReadout(panel);
     }
   }
 
@@ -765,12 +757,11 @@
       lines.push(summaryLine, ...tRows.map(([k, v]) => `${k}：${v}`));
     }
 
-    const shiftPrefix = state.shiftTag ? `[${state.shiftTag}] ` : '';
     latestSnapshot = {
-      title: `当班核算 ${d.grade} Φ${d.spec}`,
+      title: `按包计算 ${d.grade} Φ${d.spec}`,
       resultText: `${d.yieldPercent}%`,
       lines,
-      shareText: `${shiftPrefix}新棒材成材率核算\n` + lines.join('\n')
+      shareText: `新棒材按包成材率\n` + lines.join('\n')
     };
 
     const mobileBadge = d.target ? (d.target.reached ? '已达标' : `差${d.target.gapKg}kg`) : '已算';
@@ -865,12 +856,11 @@
         panel.append(list);
       }
 
-      const shiftPrefix = state.shiftTag ? `[${state.shiftTag}] ` : '';
       latestSnapshot = {
         title: `预计包数 ${d.grade} Φ${d.spec} ${d.mainLengthMeters}米`,
         resultText: headline,
         lines,
-        shareText: `${shiftPrefix}新棒材预计生产包数\n` + lines.join('\n')
+        shareText: `新棒材预计生产包数\n` + lines.join('\n')
       };
       updateMobileStrip(`Φ${d.spec} ${d.mainLengthMeters}m`, headline, `折合${d.exactBundles}包`, 'pass');
       appendActions(panel, true);
@@ -929,12 +919,11 @@
       }
       panel.append(list);
 
-      const shiftPrefix = state.shiftTag ? `[${state.shiftTag}] ` : '';
       latestSnapshot = {
         title: `按包算坯 ${d.grade} Φ${d.spec} ${d.targetBundles}包`,
         resultText: headline,
         lines,
-        shareText: `${shiftPrefix}新棒材按包算需坯\n` + lines.join('\n')
+        shareText: `新棒材按包算需坯\n` + lines.join('\n')
       };
       updateMobileStrip(`Φ${d.spec} ${d.targetBundles}包`, headline, '160/165对比', 'pass');
       appendActions(panel, true);
@@ -942,8 +931,7 @@
     }
   }
 
-  function renderSingleReadout(panel) {
-    if (state.singleMode === 'calc') {
+  function renderSingleCalcReadout(panel) {
       const res = C.calculateSingleBillet({
         spec: state.spec,
         grade: state.grade,
@@ -954,19 +942,19 @@
 
       if (res.status !== 'ok') {
         const isErr = res.status === 'error';
-        renderReadoutHeader(panel, `单坯成材率（${state.grade} Φ${state.spec}）`, isErr ? '输入有误' : '待输入', isErr ? 'err' : 'idle');
+        renderReadoutHeader(panel, `单根成材率（${state.grade} Φ${state.spec}）`, isErr ? '输入有误' : '待输入', isErr ? 'err' : 'idle');
         panel.append(el('div', '--%', 'hero-num'), el('p', isErr ? res.error : res.hint, `hero-sub ${isErr ? 'err' : ''}`));
-        updateMobileStrip(`单坯 Φ${state.spec}`, '--%', isErr ? '核对输入' : '点预设快填', isErr ? 'warn' : 'idle');
+        updateMobileStrip(`单根 Φ${state.spec}`, '--%', isErr ? '核对输入' : '填重与支数', isErr ? 'warn' : 'idle');
         appendActions(panel, false);
         return;
       }
 
       const d = res.data;
       const sign = Number(d.deltaPercent) >= 0 ? '+' : '';
-      renderReadoutHeader(panel, `单坯理论成材率（${d.grade} Φ${d.spec}）`, d.reached ? '达标' : '低于考核目标', d.reached ? 'pass' : 'warn');
+      renderReadoutHeader(panel, `单根理论成材率（${d.grade} Φ${d.spec}）`, d.reached ? '达标' : '低于考核目标', d.reached ? 'pass' : 'warn');
       panel.append(el('div', `${d.yieldPercent}%`, 'hero-num'));
       panel.append(el('p', `对比 ${d.grade} 目标 ${d.targetPercent}%：${sign}${d.deltaPercent}%`, `hero-sub ${d.reached ? 'pass' : 'warn'}`));
-      panel.append(buildYieldGauge(d.yieldValue, d.targetNum, `单坯 ${d.yieldPercent}%`));
+      panel.append(buildYieldGauge(d.yieldValue, d.targetNum, `单根 ${d.yieldPercent}%`));
 
       const rows = [
         ['成品理论总重', `${d.productKg} kg`],
@@ -978,20 +966,22 @@
       appendKV(panel, rows);
 
       const lines = [
-        `单坯核算：${d.grade} Φ${d.spec}（${C.slitLabel(d.spec)}）`,
+        `单根成材率：${d.grade} Φ${d.spec}（${C.slitLabel(d.spec)}）`,
         `单坯重量：${d.billetKg} kg`,
         `产出支数：9米 ${d.ninePieces} 支 ＋ 12米 ${d.twelvePieces} 支（共 ${d.totalMeters} 米，单线 ${d.perStrandMeters} 米）`,
         `成品重：${d.productKg} kg，理论成材率 ${d.yieldPercent}%（目标 ${d.targetPercent}%）`
       ];
       latestSnapshot = {
-        title: `单坯核算 ${d.grade} Φ${d.spec}`,
+        title: `单根成材率 ${d.grade} Φ${d.spec}`,
         resultText: `${d.yieldPercent}%`,
         lines,
         shareText: lines.join('\n')
       };
-      updateMobileStrip(`单坯 Φ${d.spec}`, `${d.yieldPercent}%`, d.reached ? '达标' : `${sign}${d.deltaPercent}%`, d.reached ? 'pass' : 'warn');
+      updateMobileStrip(`单根 Φ${d.spec}`, `${d.yieldPercent}%`, d.reached ? '达标' : `${sign}${d.deltaPercent}%`, d.reached ? 'pass' : 'warn');
       appendActions(panel, true);
-    } else {
+  }
+
+  function renderPlanReadout(panel) {
       const res = C.planBilletPieces({
         spec: state.spec,
         length: state.planLen,
@@ -1003,16 +993,16 @@
 
       if (res.status !== 'ok') {
         const isErr = res.status === 'error';
-        renderReadoutHeader(panel, `单坯支数规划（Φ${state.spec}）`, isErr ? '输入有误' : '待输入', isErr ? 'err' : 'idle');
+        renderReadoutHeader(panel, `支数规划（Φ${state.spec}）`, isErr ? '输入有误' : '待输入', isErr ? 'err' : 'idle');
         panel.append(el('div', '-- 支', 'hero-num'), el('p', isErr ? res.error : res.hint, `hero-sub ${isErr ? 'err' : ''}`));
-        updateMobileStrip(`配支 Φ${state.spec}`, '--', isErr ? '核对输入' : '点预设快填', isErr ? 'warn' : 'idle');
+        updateMobileStrip(`规划 Φ${state.spec}`, '--', isErr ? '核对输入' : '点预设快填', isErr ? 'warn' : 'idle');
         appendActions(panel, false);
         return;
       }
 
       const d = res.data;
       const planStr = p => `9米 ${p.ninePieces} 支 ＋ 12米 ${p.twelvePieces} 支`;
-      renderReadoutHeader(panel, `达标配支方案（Φ${d.spec} 主产${d.mainLengthMeters}米）`, `参考 ${d.targetPercent}%`, 'pass');
+      renderReadoutHeader(panel, `达标支数方案（Φ${d.spec} 主产${d.mainLengthMeters}米）`, `参考 ${d.targetPercent}%`, 'pass');
       panel.append(el('div', `${d.required.yieldPercent}%`, 'hero-num'));
       panel.append(el('p', `达标方案：${planStr(d.required)}`, 'hero-sub pass'));
 
@@ -1025,7 +1015,7 @@
       appendKV(panel, rows);
 
       const lines = [
-        `配支规划：Φ${d.spec}（${C.slitLabel(d.spec)}），坯重 ${d.billetKg} kg，主产 ${d.mainLengthMeters} 米，参考值 ${d.targetPercent}%`,
+        `支数规划：Φ${d.spec}（${C.slitLabel(d.spec)}），坯重 ${d.billetKg} kg，主产 ${d.mainLengthMeters} 米，参考值 ${d.targetPercent}%`,
         `达标方案：${planStr(d.required)}，理论成材率 ${d.required.yieldPercent}%，总长 ${d.required.totalMeters} 米（单线 ${d.required.perStrandMeters} 米）`,
         `全做 ${d.mainLengthMeters} 米：至少 ${d.pureMain.mainPieces} 支`
       ];
@@ -1049,14 +1039,13 @@
       }
 
       latestSnapshot = {
-        title: `配支规划 Φ${d.spec} 主产${d.mainLengthMeters}米`,
+        title: `支数规划 Φ${d.spec} 主产${d.mainLengthMeters}米`,
         resultText: `${d.required.yieldPercent}%`,
         lines,
         shareText: lines.join('\n')
       };
-      updateMobileStrip(`配支 Φ${d.spec}`, planStr(d.required), `${d.required.yieldPercent}%`, 'pass');
+      updateMobileStrip(`规划 Φ${d.spec}`, planStr(d.required), `${d.required.yieldPercent}%`, 'pass');
       appendActions(panel, true);
-    }
   }
 
   // ---- REFERENCE TABLE DRAWER ----
@@ -1162,7 +1151,7 @@
     list.replaceChildren();
 
     if (!items.length) {
-      list.append(el('div', '暂未保存班次记录。在任意核算结果面板点击「保存至台账」即可归档。', 'panel panel-sub'));
+      list.append(el('div', '暂未保存计算记录。在任意结果面板点击「保存记录」即可留档。', 'panel panel-sub'));
       return;
     }
 
@@ -1171,7 +1160,6 @@
       const head = el('div', undefined, 'ledger-item-head');
       const left = el('div');
       const title = el('div', undefined, 'ledger-title');
-      if (item.shiftTag) title.append(el('span', item.shiftTag, 'ledger-tag'));
       title.append(document.createTextNode(item.title));
       const time = el('span', new Date(item.time).toLocaleString('zh-CN', { hour12: false }), 'ledger-time');
       left.append(title, time);
@@ -1182,9 +1170,9 @@
       for (const line of item.lines) ul.append(el('li', line));
 
       const acts = el('div', undefined, 'ledger-actions');
-      const copyBtn = el('button', '复制交班单', 'btn-outline');
+      const copyBtn = el('button', '复制结果', 'btn-outline');
       copyBtn.type = 'button';
-      copyBtn.addEventListener('click', () => copyText(item.shareText || item.lines.join('\n'), copyBtn, '复制交班单'));
+      copyBtn.addEventListener('click', () => copyText(item.shareText || item.lines.join('\n'), copyBtn, '复制结果'));
       const delBtn = el('button', '删除', 'btn-outline danger');
       delBtn.type = 'button';
       delBtn.addEventListener('click', () => {
@@ -1296,14 +1284,7 @@
     $('#fc-extra-main').addEventListener('input', () => { updateFcExtraBadge(); computeAndRender(); });
     $('#fc-extra-tail').addEventListener('input', () => { updateFcExtraBadge(); computeAndRender(); });
 
-    // Single & Plan events
-    for (const btn of $$('[data-smode]')) {
-      btn.addEventListener('click', () => {
-        state.singleMode = btn.dataset.smode;
-        updateSingleModeUI();
-        computeAndRender();
-      });
-    }
+    // Plan length switch & single/plan inputs
     for (const btn of $$('[data-plen]')) {
       btn.addEventListener('click', () => {
         state.planLen = btn.dataset.plen;
@@ -1345,7 +1326,7 @@
     }
 
     $('#clear-ledger-btn').addEventListener('click', () => {
-      if (!window.confirm('清空当前设备里的全部班次台账记录？')) return;
+      if (!window.confirm('清空当前设备里的全部历史记录？')) return;
       writeLedger([]);
       renderLedgerDrawer();
     });

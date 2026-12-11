@@ -247,7 +247,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 
 .mode-rail {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .mode-tab {
@@ -1210,9 +1210,13 @@ details.panel .detail-inner {
   .brand h1 { font-size: .96rem; }
   .tool-btn { padding: 0 9px; font-size: .8rem; }
   .field-grid { grid-template-columns: minmax(0, 1fr); }
-  .mode-tab { font-size: .86rem; padding: 10px 4px; }
+  .mode-tab { font-size: .84rem; padding: 10px 2px; }
   .action-btns { grid-template-columns: 1fr 1fr; }
   .action-btns .btn-clear-slot { grid-column: 1 / -1; }
+}
+
+@media (max-width: 360px) {
+  .mode-tab { font-size: .78rem; padding: 10px 1px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
