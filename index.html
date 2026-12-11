@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1A2B3C">
+  <meta name="apple-mobile-web-app-title" content="成材率工作台">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <title>新棒材成材率工作台</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <polygon points="5,5 21,5 19,8.5 3,8.5" fill="#E56A28"/>
+            <polygon points="5,10.5 21,10.5 19,14 3,14" fill="#ECF0F4"/>
+            <polygon points="5,16 17,16 15,19.5 3,19.5" fill="#9BB0C2"/>
+            <rect x="18" y="16" width="3" height="4" fill="#2EC28A"/>
+          </svg>
+        </span>
+        <h1>新棒材成材率工作台</h1>
+      </div>
+      <div class="masthead-tools">
+        <button type="button" class="tool-btn" id="open-ref-btn">查对照表</button>
+        <button type="button" class="tool-btn" id="open-ledger-btn">
+          班次台账 <span class="count-pill" id="ledger-count">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <section class="spec-deck" aria-label="全局钢种与规格控制台">
+    <div class="shell spec-deck-inner">
+      <div class="deck-top">
+        <div class="grade-bar" id="grade-bar" role="group" aria-label="钢种"></div>
+        <div class="spec-stats" id="spec-stats" aria-live="polite"></div>
+      </div>
+      <div class="spec-matrix" id="spec-matrix" role="group" aria-label="螺纹钢规格"></div>
+    </div>
+  </section>
+
+  <nav class="mode-rail-wrap" aria-label="工作模式">
+    <div class="shell mode-rail" role="tablist">
+      <button type="button" class="mode-tab" role="tab" data-mode="shift" aria-selected="true" aria-controls="panel-shift">当班核算</button>
+      <button type="button" class="mode-tab" role="tab" data-mode="forecast" aria-selected="false" aria-controls="panel-forecast">预计包数</button>
+      <button type="button" class="mode-tab" role="tab" data-mode="single" aria-selected="false" aria-controls="panel-single">单坯配支</button>
+    </div>
+  </nav>
+
+  <div class="mobile-live-strip" id="mobile-live-strip" aria-live="polite">
+    <div class="mls-left">
+      <span class="mls-label" id="mls-label">理论成材率</span>
+      <span class="mls-val" id="mls-val">--</span>
+      <span class="mls-badge idle" id="mls-badge">待输入</span>
+    </div>
+    <button type="button" class="mls-jump" id="mls-jump">看明细</button>
+  </div>
+
+  <div class="shell">
+    <div class="install-banner" id="install-banner" hidden>
+      <span><strong>离线使用：</strong>在 Safari 点击「分享」再选「添加到主屏幕」，车间无网可秒开。</span>
+      <button type="button" id="close-install-banner" aria-label="关闭提示">×</button>
+    </div>
+  </div>
+
+  <main class="shell workbench">
+    <div class="worksheet">
+      <!-- MODE 1: 当班按包核算 -->
+      <section id="panel-shift" role="tabpanel">
+        <div class="worksheet">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>常规定尺成品</h2>
+              <span class="panel-sub" id="shift-bundle-hint"></span>
+            </div>
+            <div class="field-grid">
+              <div class="field">
+                <label class="field-label" for="shift-nine">9 米包数</label>
+                <div class="stepper">
+                  <button type="button" class="step-btn minus" data-step="shift-nine" data-delta="-1" aria-label="9米减1包">−</button>
+                  <div class="input-box">
+                    <input id="shift-nine" inputmode="numeric" placeholder="0" autocomplete="off">
+                    <span class="unit">包</span>
+                  </div>
+                  <button type="button" class="step-btn plus" data-step="shift-nine" data-delta="1" aria-label="9米加1包">+</button>
+                </div>
+                <span class="field-note" id="shift-nine-note"></span>
+              </div>
+              <div class="field">
+                <label class="field-label" for="shift-twelve">12 米包数</label>
+                <div class="stepper">
+                  <button type="button" class="step-btn minus" data-step="shift-twelve" data-delta="-1" aria-label="12米减1包">−</button>
+                  <div class="input-box">
+                    <input id="shift-twelve" inputmode="numeric" placeholder="0" autocomplete="off">
+                    <span class="unit">包</span>
+                  </div>
+                  <button type="button" class="step-btn plus" data-step="shift-twelve" data-delta="1" aria-label="12米加1包">+</button>
+                </div>
+                <span class="field-note" id="shift-twelve-note"></span>
+              </div>
+              <div class="field span">
+                <div class="field-label">
+                  <label for="shift-target">考核目标成材率</label>
+                  <button type="button" class="field-reset" id="shift-target-reset" hidden>恢复标准</button>
+                </div>
+                <div class="input-box">
+                  <input id="shift-target" inputmode="decimal" placeholder="留空仅算成材率" autocomplete="off">
+                  <span class="unit">%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>钢坯投入</h2>
+              <span class="panel-sub">可点下方参考单重快速填入，支持多组</span>
+            </div>
+            <div class="chip-row" id="shift-weight-chips"></div>
+            <div class="row-list" id="shift-billet-rows"></div>
+            <button type="button" class="btn-add" id="add-shift-billet">＋ 添加钢坯组</button>
+          </div>
+
+          <details class="panel" id="shift-custom-details">
+            <summary>
+              <span>不定尺成品与对应钢坯</span>
+              <span class="sum-right" id="shift-custom-count">0 组</span>
+            </summary>
+            <div class="detail-inner">
+              <p class="field-note" style="margin:0 0 10px;">填写长度、包数、手工包重及对应钢坯支数与单重，对应钢坯只计一次。</p>
+              <div class="row-list" id="shift-custom-rows"></div>
+              <button type="button" class="btn-add" id="add-shift-custom">＋ 添加不定尺组</button>
+            </div>
+          </details>
+
+          <details class="panel" id="shift-through-details">
+            <summary>
+              <span>通尺成品（共用已投钢坯）</span>
+              <span class="sum-right" id="shift-through-count">0 组</span>
+            </summary>
+            <div class="detail-inner">
+              <p class="field-note" style="margin:0 0 10px;">重量计入总成品，不另增加钢坯投入。</p>
+              <div class="row-list" id="shift-through-rows"></div>
+              <button type="button" class="btn-add" id="add-shift-through">＋ 添加通尺组</button>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- MODE 2: 160/165 预计包数 -->
+      <section id="panel-forecast" role="tabpanel" hidden>
+        <div class="worksheet">
+          <div class="panel">
+            <div class="sub-switch" role="group" aria-label="预估方向">
+              <button type="button" data-fmode="fromBillets" aria-pressed="true">按钢坯算包数</button>
+              <button type="button" data-fmode="fromBundles" aria-pressed="false">按包数算需坯</button>
+            </div>
+            <div class="field-grid">
+              <div class="field">
+                <span class="field-label">定尺长度</span>
+                <div class="len-switch" role="group" aria-label="定尺长度">
+                  <button type="button" data-flen="nine" aria-pressed="true">9 米</button>
+                  <button type="button" data-flen="twelve" aria-pressed="false">12 米</button>
+                </div>
+                <span class="field-note" id="fc-group-note"></span>
+              </div>
+              <div class="field">
+                <div class="field-label">
+                  <label for="fc-ppb">每包支数</label>
+                  <button type="button" class="field-reset" id="fc-ppb-reset" hidden>恢复标准</button>
+                </div>
+                <div class="input-box">
+                  <input id="fc-ppb" inputmode="numeric" autocomplete="off">
+                  <span class="unit">支</span>
+                </div>
+                <span class="field-note" id="fc-ppb-note"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel" id="fc-billets-panel">
+            <div class="panel-head">
+              <h2>160 / 165 钢坯投入</h2>
+              <span class="panel-sub">自动带入对照表单坯支数，支持混轧与手动微调</span>
+            </div>
+            <div class="row-list" id="fc-billet-rows"></div>
+            <button type="button" class="btn-add" id="add-fc-billet">＋ 添加钢坯组</button>
+          </div>
+
+          <div class="panel" id="fc-target-panel" hidden>
+            <div class="panel-head">
+              <h2>计划生产包数</h2>
+              <span class="panel-sub">实时对比各钢坯类型所需支数与副产尾钢</span>
+            </div>
+            <div class="chip-row">
+              <span class="chip-title">快捷包数：</span>
+              <button type="button" class="chip" data-quick-bundles="50">50 包</button>
+              <button type="button" class="chip" data-quick-bundles="100">100 包</button>
+              <button type="button" class="chip" data-quick-bundles="150">150 包</button>
+              <button type="button" class="chip" data-quick-bundles="200">200 包</button>
+            </div>
+            <div class="field">
+              <label class="field-label" for="fc-target-bundles">目标包数</label>
+              <div class="input-box">
+                <input id="fc-target-bundles" inputmode="numeric" placeholder="如 100" autocomplete="off">
+                <span class="unit">包</span>
+              </div>
+            </div>
+          </div>
+
+          <details class="panel" id="fc-extra-details">
+            <summary>
+              <span>冷床已有余支（选填）</span>
+              <span class="sum-right" id="fc-extra-badge">未填</span>
+            </summary>
+            <div class="detail-inner">
+              <div class="field-grid">
+                <div class="field">
+                  <label class="field-label" for="fc-extra-main" id="fc-extra-main-label">已有 9 米余支</label>
+                  <div class="input-box">
+                    <input id="fc-extra-main" inputmode="numeric" placeholder="0" autocomplete="off">
+                    <span class="unit">支</span>
+                  </div>
+                </div>
+                <div class="field" id="fc-extra-tail-wrap" hidden>
+                  <label class="field-label" for="fc-extra-tail">已有尾钢 9 米余支</label>
+                  <div class="input-box">
+                    <input id="fc-extra-tail" inputmode="numeric" placeholder="0" autocomplete="off">
+                    <span class="unit">支</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- MODE 3: 单坯与配支 -->
+      <section id="panel-single" role="tabpanel" hidden>
+        <div class="worksheet">
+          <div class="panel">
+            <div class="sub-switch" role="group" aria-label="单坯工具">
+              <button type="button" data-smode="calc" aria-pressed="true">单坯按支算成材率</button>
+              <button type="button" data-smode="plan" aria-pressed="false">按目标反推配支</button>
+            </div>
+            <div class="chip-row" id="single-preset-chips"></div>
+
+            <div id="single-calc-fields" class="field-grid">
+              <div class="field span">
+                <label class="field-label" for="sg-weight">单根钢坯重量</label>
+                <div class="input-box">
+                  <input id="sg-weight" inputmode="decimal" placeholder="如 2535" autocomplete="off">
+                  <span class="unit">kg</span>
+                </div>
+              </div>
+              <div class="field">
+                <label class="field-label" for="sg-nine">9 米成品支数</label>
+                <div class="stepper">
+                  <button type="button" class="step-btn minus" data-step="sg-nine" data-delta="-1" aria-label="9米减1支">−</button>
+                  <div class="input-box">
+                    <input id="sg-nine" inputmode="numeric" placeholder="0" autocomplete="off">
+                    <span class="unit">支</span>
+                  </div>
+                  <button type="button" class="step-btn plus" data-step="sg-nine" data-delta="1" aria-label="9米加1支">+</button>
+                </div>
+              </div>
+              <div class="field">
+                <label class="field-label" for="sg-twelve">12 米成品支数</label>
+                <div class="stepper">
+                  <button type="button" class="step-btn minus" data-step="sg-twelve" data-delta="-1" aria-label="12米减1支">−</button>
+                  <div class="input-box">
+                    <input id="sg-twelve" inputmode="numeric" placeholder="0" autocomplete="off">
+                    <span class="unit">支</span>
+                  </div>
+                  <button type="button" class="step-btn plus" data-step="sg-twelve" data-delta="1" aria-label="12米加1支">+</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="single-plan-fields" class="field-grid" hidden>
+              <div class="field">
+                <span class="field-label">主产长度</span>
+                <div class="len-switch" role="group" aria-label="主产长度">
+                  <button type="button" data-plen="nine" aria-pressed="true">9 米</button>
+                  <button type="button" data-plen="twelve" aria-pressed="false">12 米</button>
+                </div>
+              </div>
+              <div class="field">
+                <label class="field-label" for="pl-weight">单根钢坯重量</label>
+                <div class="input-box">
+                  <input id="pl-weight" inputmode="decimal" placeholder="如 2535" autocomplete="off">
+                  <span class="unit">kg</span>
+                </div>
+              </div>
+              <div class="field">
+                <label class="field-label" for="pl-target">参考成材率</label>
+                <div class="input-box">
+                  <input id="pl-target" inputmode="decimal" placeholder="如 101.047" autocomplete="off">
+                  <span class="unit">%</span>
+                </div>
+              </div>
+              <div class="field">
+                <label class="field-label" for="pl-max-main">主产最多支数（选填）</label>
+                <div class="input-box">
+                  <input id="pl-max-main" inputmode="numeric" placeholder="限制主产上限" autocomplete="off">
+                  <span class="unit">支</span>
+                </div>
+              </div>
+              <div class="field span">
+                <label class="field-label" for="pl-max-len">可切总长度（选填，全线合计米数）</label>
+                <div class="input-box">
+                  <input id="pl-max-len" inputmode="decimal" placeholder="例如 Φ25 2切分单线333米即填 666" autocomplete="off">
+                  <span class="unit">米</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Live Instrument Readout -->
+    <aside class="readout" id="live-readout" aria-live="polite" tabindex="-1"></aside>
+  </main>
+
+  <footer class="shell footer-bar">
+    所有核算与班次台账均保存在当前设备本地，断网可用。数据源自《新棒材各规格钢坯、坯料、定尺、理论成材率对照表（暂定）》。
+  </footer>
+
+  <!-- Reference Table Drawer -->
+  <div class="drawer-backdrop" id="ref-drawer" hidden>
+    <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="ref-drawer-title">
+      <div class="drawer-head">
+        <h2 id="ref-drawer-title">标准参数与 160 / 165 对照表</h2>
+        <button type="button" class="drawer-close" data-close-drawer="ref-drawer">关闭</button>
+      </div>
+      <div class="drawer-body">
+        <div class="sub-switch" role="group" aria-label="对照表切换">
+          <button type="button" data-reftab="billets" aria-pressed="true">160 / 165 钢坯对照表（90行）</button>
+          <button type="button" data-reftab="standards" aria-pressed="false">规格理论包重与目标表</button>
+        </div>
+
+        <div id="ref-tab-billets">
+          <div class="filter-bar">
+            <div class="filter-group" role="group" aria-label="规格范围">
+              <button type="button" data-ref-scope="current" aria-pressed="true" id="ref-scope-cur-btn">仅看当前规格</button>
+              <button type="button" data-ref-scope="all" aria-pressed="false">全部 9 规格</button>
+            </div>
+            <div class="filter-group" role="group" aria-label="长度筛选">
+              <button type="button" data-ref-len="all" aria-pressed="true">全部长度</button>
+              <button type="button" data-ref-len="nine" aria-pressed="false">9 米</button>
+              <button type="button" data-ref-len="twelve" aria-pressed="false">12 米</button>
+            </div>
+            <div class="filter-group" role="group" aria-label="钢种筛选">
+              <button type="button" data-ref-grade="all" aria-pressed="true">全部钢种</button>
+              <button type="button" data-ref-grade="4E/5E" aria-pressed="false">4E/5E</button>
+              <button type="button" data-ref-grade="T63" aria-pressed="false">T63</button>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>规格</th><th>定尺</th><th>钢种</th><th>钢坯</th>
+                  <th>坯长</th><th>约重</th><th>单坯支数</th><th>尾钢9m</th>
+                  <th>单坯折包</th><th>总长</th><th>成材率</th><th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="ref-billet-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="ref-tab-standards" hidden>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>规格</th><th>切分</th><th>米重(kg)</th>
+                  <th>9米包重</th><th>9米支/包</th>
+                  <th>12米包重</th><th>12米支/包</th>
+                  <th>4E目标</th><th>500E目标</th><th>T63目标</th>
+                </tr>
+              </thead>
+              <tbody id="ref-std-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shift Ledger Drawer -->
+  <div class="drawer-backdrop" id="ledger-drawer" hidden>
+    <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="ledger-drawer-title">
+      <div class="drawer-head">
+        <h2 id="ledger-drawer-title">班次台账</h2>
+        <button type="button" class="drawer-close" data-close-drawer="ledger-drawer">关闭</button>
+      </div>
+      <div class="drawer-body">
+        <div class="ledger-toolbar">
+          <span class="panel-sub">保存在本机浏览器，最多保留最近 100 条。</span>
+          <button type="button" class="btn-outline danger" id="clear-ledger-btn" hidden>清空全部</button>
+        </div>
+        <div class="ledger-list" id="ledger-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./calc.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
