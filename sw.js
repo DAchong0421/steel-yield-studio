@@ -1,14 +1,12 @@
-const CACHE_NAME = 'steel-yield-studio-v3';
+const CACHE_NAME = 'steel-yield-studio-v4';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css',
-  './calc.js',
-  './app.js',
   './manifest.webmanifest',
   './apple-touch-icon.png',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './splash.png'
 ];
 
 self.addEventListener('install', event => {
@@ -27,21 +25,59 @@ self.addEventListener('activate', event => {
   );
 });
 
-// Network-first with automatic offline cache fallback
+function fetchWithTimeout(request, ms) {
+  if (typeof AbortController === 'undefined') return fetch(request);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  return fetch(request, { signal: ctrl.signal })
+    .finally(() => clearTimeout(timer));
+}
+
+// Instant Cache-First: zero network blocking, zero black screen on iOS/Android launch.
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
-  event.respondWith(
-    fetch(event.request)
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+
+  const isNav = event.request.mode === 'navigate';
+
+  if (isNav) {
+    const bgRefresh = fetchWithTimeout(event.request, 4000)
       .then(response => {
         if (response && response.status === 200 && response.type === 'basic') {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+          const c1 = response.clone();
+          const c2 = response.clone();
+          caches.open(CACHE_NAME).then(cache => {
+            cache.put('./', c1);
+            cache.put('./index.html', c2);
+          });
         }
         return response;
       })
-      .catch(() =>
-        caches.match(event.request, { ignoreSearch: true })
-          .then(cached => cached || (event.request.mode === 'navigate' ? caches.match('./index.html') : Response.error()))
-      )
+      .catch(() => null);
+
+    event.waitUntil(bgRefresh);
+
+    event.respondWith(
+      caches.match(event.request, { ignoreSearch: true })
+        .then(cached => cached || caches.match('./index.html'))
+        .then(cached => cached || bgRefresh.then(res => res || Response.error()))
+    );
+    return;
+  }
+
+  event.respondWith(
+    caches.match(event.request, { ignoreSearch: true }).then(cached => {
+      if (cached) return cached;
+      return fetchWithTimeout(event.request, 4000)
+        .then(response => {
+          if (response && response.status === 200 && response.type === 'basic') {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+          }
+          return response;
+        })
+        .catch(() => Response.error());
+    })
   );
 });
